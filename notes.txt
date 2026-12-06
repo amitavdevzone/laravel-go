@@ -1,0 +1,7 @@
+# How to build all the images
+
+for t in alpine from-scratch distroless; do docker build --target $t -t laravel-go-demo:$t .; done
+
+# See all the images
+
+d images laravel-go-demo

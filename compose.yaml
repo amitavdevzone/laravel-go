@@ -1,0 +1,37 @@
+# Run the demo with a persistent SQLite database.
+#   docker compose up -d                          # from-scratch image, http://localhost:8000
+#   TARGET=alpine docker compose up -d --build    # or: alpine, distroless
+#   PORT=8001 docker compose up -d                # if 8000 is taken
+#
+# APP_KEY is read from your shell or from .env (which `laravel new` generated).
+# Keep it fixed, or existing sessions stop working when the container restarts.
+# Not uid 1000? Set HOST_UID and HOST_GID (see `id -u` / `id -g`).
+
+x-app: &app
+  build:
+    context: .
+    target: ${TARGET:-from-scratch}
+  image: laravel-go-demo:${TARGET:-from-scratch}
+  environment:
+    APP_KEY: ${APP_KEY:?set APP_KEY, e.g. in .env}
+  # Run as your user so files written to ./storage belong to you, not uid 10001.
+  user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+  volumes:
+    # Bind mount: the container uses the same SQLite file you see locally,
+    # ./storage/database.sqlite. Don't run `laravel serve` against it at the same time.
+    - ./storage:/app/storage
+
+services:
+  migrate:
+    <<: *app
+    command: ["migrate", "--force"]
+    restart: "no"
+
+  app:
+    <<: *app
+    ports:
+      - "${PORT:-8000}:8000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
